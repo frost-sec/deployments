@@ -41,10 +41,10 @@
           sealos run registry.cn-shanghai.aliyuncs.com/labring/kubernetes:v1.25.16 \
           registry.cn-shanghai.aliyuncs.com/labring/helm:v3.19.2 \
           registry.cn-shanghai.aliyuncs.com/labring/flannel:v0.26.0 \
-          --masters 222.201.145.49 \
+          --masters <ip> \
           --nodes {% for host in groups['workers'] %}{{ hostvars[host].ansible_host }}{% if not loop.last %},{% endif %}{% endfor %} \
-          -p netsys204! \
-          --user ubuntu 
+          -p <psd> \
+          --user <username> 
 
     - name: Debug sealos command
       debug:
