@@ -1,20 +1,52 @@
+# 使用
+
+## 部署
+```
+make deploy DeployArgs="--with-tracing --with-monitoring"
+```
+
+## workload
+作者提供了train-ticket-auto-query，使用test_query.py即可生成trace
+
+## 提取traces
+提供了2种格式的trace
+````
+python fetch_traces.py
+```````
+
+## 清理
+```
+make reset-deploy
+```
+
+# Debug
+下面问题都可能会出现，按实际情况进行相应策略
+## 连不上mysql server：没有设置主从
+```
 kubectl patch pod nacosdb-mysql-0 --patch "{\"metadata\":{\"labels\":{\"role\":\"leader\"}}}"
 kubectl exec -it nacosdb-mysql-0 -- bash
 mysql -uroot 
-进入后SET GLOBAL read_only = 0;
+SET GLOBAL read_only = 0;
 kubectl get endpoints nacosdb-mysql-leader -o wide
-
+2次exit退出
+```
+类似的：
+```
 kubectl patch pod tsdb-mysql-0 --patch "{\"metadata\":{\"labels\":{\"role\":\"leader\"}}}"
 kubectl exec -it tsdb-mysql-0 -- bash
 mysql -uroot 
-进入后SET GLOBAL read_only = 0;
+SET GLOBAL read_only = 0;
 kubectl get endpoints tsdb-mysql-leader -o wide
+```
 
-openebs-agent可能遇到Error: kernel module nvme_core not found
+## openebs-agent可能遇到Error: kernel module nvme_core not found
+```
 sudo modprobe nvme_core
 lsmod | grep nvme_core
+```
 
-kubectl rollout restart statefulset nacos
+## nacos异常，直接重启
+`kubectl rollout restart statefulset nacos`
 
 ## service name
 - id=dHMtc2VhdC1zZXJ2aWNl.1, name=ts-seat-service
