@@ -104,6 +104,49 @@ kubectl delete namespace tt
 5. **Prometheus/Grafana 镜像过旧** → 更新到兼容 containerd 2.x 的版本
 6. **PVC 清理逻辑** → 增加 `ignore-not-found` 和 finalizer 处理，避免残留
 
+## 采样策略
+当前这套 train-ticket（你现在这套 with-tracing 部署）在配置上没有显式设置采样率，等价于 SkyWalking Java Agent 默认全采样（可理解为接近 100%）。
+
+我给出的判断依据：
+
+tracing 版部署只注入了 SkyWalking 基础变量，没有采样变量
+sw_deploy.yaml:38 有 SW_AGENT_COLLECTOR_BACKEND_SERVICES，
+sw_deploy.yaml:48 有 JAVA_TOOL_OPTIONS，
+sw_deploy.yaml:51 通过 nacos ConfigMap 注入。
+这里没有 SW_AGENT_SAMPLE_N_PER_3_SECS 一类采样参数。
+
+nacos ConfigMap 里也只有 nacos 地址，不含 tracing 采样配置
+configmap.yaml:7
+
+with-tracing 的部署路径确认是 sw_deploy + skywalking
+deploy.sh:88 解析 --with-tracing
+deploy.sh:61 调用 deploy_tt_dp_sw
+deploy.sh:62 调用 deploy_tracing
+
+如何改采样率，并且最小化修改 Pods
+
+最小改动的核心思路：先只改入口服务，而不是全量 40+ 服务一起改。
+
+推荐方案（最小改动）：
+
+只改网关 deployment（通常是 ts-gateway-service），让入口请求在这里做采样决策。
+观察 SkyWalking 的 trace 量和关键链路覆盖，再决定是否扩到 1~2 个高价值服务。
+避免一次性 rollout 全部 ts- 前缀 deployment。
+可执行命令示例（你可以直接跑）：
+
+仅改网关（最小 Pod 变更）
+kubectl -n default set env deploy/ts-gateway-service SW_AGENT_SAMPLE_N_PER_3_SECS=1
+kubectl -n default rollout status deploy/ts-gateway-service
+含义：每个网关 Pod 每 3 秒最多采 1 条 trace。
+如果网关是 N 个副本，总体上限约是 N 条/3秒。
+
+如果要稍微放开采样
+kubectl -n default set env deploy/ts-gateway-service SW_AGENT_SAMPLE_N_PER_3_SECS=3
+
+回滚到默认（全采样）
+kubectl -n default set env deploy/ts-gateway-service SW_AGENT_SAMPLE_N_PER_3_SECS-
+
+
 ## 目录结构
 
 ```
